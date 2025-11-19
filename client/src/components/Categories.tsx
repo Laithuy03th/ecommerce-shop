@@ -17,40 +17,26 @@ const categories = [
     slug: "all",
   },
   {
-    name: "T-shirts",
+    name: "Books",
     icon: <Shirt className="w-4 h-4" />,
     slug: "t-shirts",
   },
   {
-    name: "Shoes",
+    name: "Newspapers",
     icon: <Footprints className="w-4 h-4" />,
     slug: "shoes",
   },
   {
-    name: "Accessories",
+    name: "CD",
     icon: <Glasses className="w-4 h-4" />,
     slug: "accessories",
   },
   {
-    name: "Bags",
+    name: "DVD",
     icon: <Briefcase className="w-4 h-4" />,
     slug: "bags",
   },
-  {
-    name: "Dresses",
-    icon: <Venus className="w-4 h-4" />,
-    slug: "dresses",
-  },
-  {
-    name: "Jackets",
-    icon: <Shirt className="w-4 h-4" />,
-    slug: "jackets",
-  },
-  {
-    name: "Gloves",
-    icon: <Hand className="w-4 h-4" />,
-    slug: "gloves",
-  },
+
 ];
 
 const Categories = () => {

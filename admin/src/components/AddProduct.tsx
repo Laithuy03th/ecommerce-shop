@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import {
   SheetContent,
   SheetDescription,
@@ -19,292 +20,607 @@ import {
   FormMessage,
 } from "./ui/form";
 import { Input } from "./ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
-import { Checkbox } from "./ui/checkbox";
 import { ScrollArea } from "./ui/scroll-area";
+import { Badge } from "./ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Separator } from "./ui/separator";
+import { X } from "lucide-react";
 
-const categories = [
-  "T-shirts",
-  "Shoes",
-  "Accessories",
-  "Bags",
-  "Dresses",
-  "Jackets",
-  "Gloves",
-] as const;
-
-const colors = [
-  "blue",
-  "green",
-  "red",
-  "yellow",
-  "purple",
-  "orange",
-  "pink",
-  "brown",
-  "gray",
-  "black",
-  "white",
-] as const;
-
-const sizes = [
-  "xs",
-  "s",
-  "m",
-  "l",
-  "xl",
-  "xxl",
-  "34",
-  "35",
-  "36",
-  "37",
-  "38",
-  "39",
-  "40",
-  "41",
-  "42",
-  "43",
-  "44",
-  "45",
-  "46",
-  "47",
-  "48",
-] as const;
-
-const formSchema = z.object({
-  name: z.string().min(1, { message: "Product name is required!" }),
-  shortDescription: z
-    .string()
-    .min(1, { message: "Short description is required!" })
-    .max(60),
-  description: z.string().min(1, { message: "Description is required!" }),
-  price: z.number().min(1, { message: "Price is required!" }),
-  category: z.enum(categories),
-  sizes: z.array(z.enum(sizes)),
-  colors: z.array(z.enum(colors)),
-  images: z.record(z.enum(colors), z.string()),
+/*---------------- utils ----------------*/
+const cx = (...c: Array<string | false | undefined | null>) => c.filter(Boolean).join(" ");
+const PRODUCT_TYPES = ["Sách", "Báo", "CD", "DVD"] as const;
+const CONDITIONS = ["Mới", "Đã qua sử dụng"] as const;
+const isValidDDMMYYYY = (v: string) => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
+  if (!m) return false;
+  const [_, dd, mm, yyyy] = m;
+  const d = Number(dd), mth = Number(mm), y = Number(yyyy);
+  const dt = new Date(y, mth - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mth - 1 && dt.getDate() === d;
+};
+const numberInputProps = (field: any) => ({
+  ...field,
+  type: "number",
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+    field.onChange(e.target.value === "" ? undefined : Number(e.target.value)),
 });
 
-const AddProduct = () => {
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-  });
+/*---------------- schemas (giữ đúng validate theo UC) ----------------*/
+const CommonSchema = z.object({
+  barcode: z.string().regex(/^\d{13}$/, "Mã vạch phải gồm đúng 13 chữ số."),
+  name: z.string().min(1, "Tên sản phẩm là bắt buộc."),
+  basePrice: z.number({ invalid_type_error: "Giá gốc phải là số." }).positive(),
+  currentPrice: z.number({ invalid_type_error: "Giá hiện tại phải là số." }).positive(),
+  condition: z.enum(CONDITIONS, { required_error: "Hiện trạng là bắt buộc." }),
+  color: z.string().min(1, "Màu sắc là bắt buộc."),
+  length: z.number({ invalid_type_error: "Chiều dài phải là số." }).positive(),
+  width: z.number({ invalid_type_error: "Chiều rộng phải là số." }).positive(),
+  height: z.number({ invalid_type_error: "Chiều cao phải là số." }).positive(),
+  weight: z.number({ invalid_type_error: "Trọng lượng phải là số." }).positive(),
+  type: z.enum(PRODUCT_TYPES, { required_error: "Loại sản phẩm là bắt buộc." }),
+  shortDescription: z.string().min(1).max(200),
+  description: z.string().min(1),
+}).refine((d) => d.currentPrice >= 0.3 * d.basePrice && d.currentPrice <= 1.5 * d.basePrice, {
+  message: "Giá hiện tại phải trong khoảng 30%–150% giá gốc.",
+  path: ["currentPrice"],
+});
+
+const BookSchema = z.object({
+  authors: z.array(z.string().min(1)).min(1, "Cần ít nhất 1 tác giả."),
+  coverType: z.enum(["Bìa cứng", "Bìa giấy"]),
+  publisher: z.string().min(1),
+  publishDate: z.string().refine(isValidDDMMYYYY, "dd/mm/yyyy hợp lệ."),
+  pages: z.number({ invalid_type_error: "Số trang phải là số." }).int().positive(),
+  language: z.string().min(1),
+  genres: z.array(z.string().min(1)).min(1, "Chọn ít nhất 1 thể loại."),
+});
+const NewspaperSchema = z.object({
+  editorInChief: z.string().min(1),
+  publisher: z.string().min(1),
+  publishDate: z.string().refine(isValidDDMMYYYY, "dd/mm/yyyy hợp lệ."),
+  issueNumber: z.number({ invalid_type_error: "Số phát hành phải là số." }).int().positive(),
+  frequency: z.string().min(1),
+  issn: z.string().min(1),
+  language: z.string().min(1),
+  categories: z.array(z.string().min(1)).min(1),
+});
+const CDTrackSchema = z.object({
+  name: z.string().min(1),
+  duration: z.number({ invalid_type_error: "Thời lượng là số." }).int().positive(),
+});
+const CDSchema = z.object({
+  collection: z.string().optional(),
+  album: z.string().optional(),
+  author: z.string().min(1),
+  label: z.string().min(1),
+  tracks: z.array(CDTrackSchema).min(1),
+  genres: z.array(z.string().min(1)).min(1),
+  publishDate: z.string().refine(isValidDDMMYYYY, "dd/mm/yyyy hợp lệ."),
+}).refine((d) => (d.collection ?? "").trim() !== "" || (d.album ?? "").trim() !== "", {
+  message: "Cần *Bộ sưu tập* hoặc *Album* (ít nhất một).",
+  path: ["collection"],
+});
+const DVDSchema = z.object({
+  discType: z.string().min(1),
+  director: z.string().min(1),
+  durationMinutes: z.number({ invalid_type_error: "Thời lượng là số." }).int().positive(),
+  studio: z.string().min(1),
+  language: z.string().min(1),
+  subtitle: z.string().min(1),
+  publishDate: z.string().refine(isValidDDMMYYYY, "dd/mm/yyyy hợp lệ."),
+  genres: z.array(z.string().min(1)).min(1),
+});
+type ProductType = (typeof PRODUCT_TYPES)[number];
+const DetailsSchemas: Record<ProductType, z.ZodTypeAny> = {
+  Sách: BookSchema, Báo: NewspaperSchema, CD: CDSchema, DVD: DVDSchema,
+};
+
+/*---------------- small components ----------------*/
+function TagInput({ value, onChange, placeholder }: { value: string[]; onChange: (v: string[]) => void; placeholder?: string; }) {
+  const [draft, setDraft] = React.useState("");
   return (
-    <SheetContent>
-      <ScrollArea className="h-screen">
-        <SheetHeader>
-          <SheetTitle className="mb-4">Add Product</SheetTitle>
-          <SheetDescription asChild>
-            <Form {...form}>
-              <form className="space-y-8">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Name</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormDescription>
-                        Enter the name of the product.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="shortDescription"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Short Description</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormDescription>
-                        Enter the short description of the product.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Description</FormLabel>
-                      <FormControl>
-                        <Textarea {...field} />
-                      </FormControl>
-                      <FormDescription>
-                        Enter the description of the product.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="price"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Price</FormLabel>
-                      <FormControl>
-                        <Input type="number" {...field} />
-                      </FormControl>
-                      <FormDescription>
-                        Enter the price of the product.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="category"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Category</FormLabel>
-                      <FormControl>
-                        <Select>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select a category" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {categories.map((cat) => (
-                              <SelectItem key={cat} value={cat}>
-                                {cat}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </FormControl>
-                      <FormDescription>
-                        Enter the category of the product.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="sizes"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Sizes</FormLabel>
-                      <FormControl>
-                        <div className="grid grid-cols-3 gap-4 my-2">
-                          {sizes.map((size) => (
-                            <div className="flex items-center gap-2" key={size}>
-                              <Checkbox
-                                id="size"
-                                checked={field.value?.includes(size)}
-                                onCheckedChange={(checked) => {
-                                  const currentValues = field.value || [];
-                                  if (checked) {
-                                    field.onChange([...currentValues, size]);
-                                  } else {
-                                    field.onChange(
-                                      currentValues.filter((v) => v !== size)
-                                    );
-                                  }
-                                }}
-                              />
-                              <label htmlFor="size" className="text-xs">
-                                {size}
-                              </label>
-                            </div>
-                          ))}
-                        </div>
-                      </FormControl>
-                      <FormDescription>
-                        Select the available sizes for the product.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="colors"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Colors</FormLabel>
-                      <FormControl>
-                        <div className="space-y-4">
-                          <div className="grid grid-cols-3 gap-4 my-2">
-                            {colors.map((color) => (
-                              <div
-                                className="flex items-center gap-2"
-                                key={color}
-                              >
-                                <Checkbox
-                                  id="color"
-                                  checked={field.value?.includes(color)}
-                                  onCheckedChange={(checked) => {
-                                    const currentValues = field.value || [];
-                                    if (checked) {
-                                      field.onChange([...currentValues, color]);
-                                    } else {
-                                      field.onChange(
-                                        currentValues.filter((v) => v !== color)
-                                      );
-                                    }
-                                  }}
-                                />
-                                <label
-                                  htmlFor="color"
-                                  className="text-xs flex items-center gap-2"
-                                >
-                                  <div
-                                    className="w-2 h-2 rounded-full"
-                                    style={{ backgroundColor: color }}
-                                  />
-                                  {color}
-                                </label>
-                              </div>
-                            ))}
-                          </div>
-                          {field.value && field.value.length > 0 && (
-                            <div className="mt-8 space-y-4">
-                              <p className="text-sm font-medium">Upload images for selected colors:</p>
-                              {field.value.map((color) => (
-                                <div className="flex items-center gap-2" key={color}>
-                                  <div
-                                    className="w-2 h-2 rounded-full"
-                                    style={{ backgroundColor: color }}
-                                  />
-                                  <span className="text-sm min-w-[60px]">{color}</span>
-                                  <Input type="file" accept="image/*" />
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </FormControl>
-                      <FormDescription>
-                        Select the available colors for the product.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit">Submit</Button>
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {(value || []).map((t, i) => (
+          <Badge key={i} variant="secondary" className="gap-1">
+            {t}
+            <button aria-label="remove" type="button" onClick={() => onChange(value.filter((_, idx) => idx !== i))}>
+              <X className="h-3 w-3" />
+            </button>
+          </Badge>
+        ))}
+      </div>
+      <Input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder={placeholder ?? "Nhập và nhấn Enter"}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            const v = draft.trim();
+            if (v) onChange([...(value || []), v]);
+            setDraft("");
+          }
+        }}
+      />
+    </div>
+  );
+}
+function TrackEditor({ value, onChange }: { value: { name: string; duration: number }[]; onChange: (v: { name: string; duration: number }[]) => void; }) {
+  const add = () => onChange([...(value || []), { name: "", duration: 0 }]);
+  const update = (i: number, next: Partial<{ name: string; duration: number }>) => {
+    const arr = [...(value || [])]; arr[i] = { ...arr[i], ...next } as any; onChange(arr);
+  };
+  const remove = (i: number) => onChange((value || []).filter((_, idx) => idx !== i));
+  return (
+    <div className="space-y-3">
+      {(value || []).map((t, i) => (
+        <div key={i} className="grid grid-cols-12 gap-3">
+          <div className="col-span-7"><Input placeholder={`Tên track #${i + 1}`} value={t.name} onChange={(e) => update(i, { name: e.target.value })} /></div>
+          <div className="col-span-3"><Input type="number" placeholder="Thời lượng (s)" value={t.duration ?? ""} onChange={(e) => update(i, { duration: e.target.value === "" ? (undefined as any) : Number(e.target.value) })} /></div>
+          <div className="col-span-2"><Button type="button" variant="destructive" className="w-full cursor-pointer" onClick={() => remove(i)}>Xóa</Button></div>
+        </div>
+      ))}
+      <Button type="button" variant="secondary" className="cursor-pointer" onClick={add}>Thêm track</Button>
+    </div>
+  );
+}
+
+/*---------------- main ----------------*/
+type CommonValues = z.infer<typeof CommonSchema>;
+
+const AddProduct = () => {
+  const [step, setStep] = React.useState<1 | 2>(1);
+  const [selectedType, setSelectedType] = React.useState<ProductType | null>(null);
+
+  const form1 = useForm<CommonValues>({
+    resolver: zodResolver(CommonSchema),
+    mode: "onBlur",
+  });
+
+  const toStep2 = async () => {
+    const ok = await form1.trigger();
+    if (!ok) return;
+    setSelectedType(form1.getValues("type"));
+    setStep(2);
+  };
+
+  const DetailSchema = selectedType ? DetailsSchemas[selectedType] : z.any();
+  const form2 = useForm<any>({ resolver: zodResolver(DetailSchema), mode: "onBlur" });
+
+  const submitAll = async (details: any) => {
+    const common = form1.getValues();
+    const payload = { ...common, details };
+    console.log("ADD PRODUCT payload:", payload);
+    alert("Thêm sản phẩm thành công! (Xem console)");
+    form2.reset(); form1.reset(); setStep(1); setSelectedType(null);
+  };
+
+  /* --------- khung sheet: header sticky + body scroll + footer sticky ---------- */
+  return (
+    <SheetContent side="right" className="w-full sm:max-w-2xl p-0 overflow-hidden">
+      <div className="flex h-full min-h-0 flex-col">
+        {/* Header */}
+        <div className="sticky top-0 z-30 px-6 pt-5 pb-4 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <SheetHeader className="mb-1">
+            <SheetTitle>{step === 1 ? "Thêm sản phẩm – Bước 1/2" : "Thêm sản phẩm – Bước 2/2"}</SheetTitle>
+            <SheetDescription>
+              {step === 1 ? "Điền thông tin cơ bản và chọn loại sản phẩm." : `Thông tin chi tiết cho loại: ${selectedType}`}
+            </SheetDescription>
+          </SheetHeader>
+
+          {/* Stepper */}
+          <div className="mt-3 flex items-center gap-3 text-sm">
+            <div className={cx("flex items-center gap-2", step >= 1 ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cx("grid place-items-center h-6 w-6 rounded-full border", step >= 1 ? "bg-primary text-primary-foreground border-primary" : "bg-muted")}>1</span>
+              <span>Thông tin cơ bản</span>
+            </div>
+            <div className="h-[1px] flex-1 bg-border" />
+            <div className={cx("flex items-center gap-2", step === 2 ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cx("grid place-items-center h-6 w-6 rounded-full border", step === 2 ? "bg-primary text-primary-foreground border-primary" : "bg-muted")}>2</span>
+              <span>Thuộc tính riêng</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Body */}
+        <ScrollArea className="flex-1 min-h-0 px-6 py-6">
+          {step === 1 ? (
+            <Form {...form1}>
+              <form className="space-y-6">
+                {/* Nhóm: Định danh */}
+                <Card className="border-muted">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base">Định danh</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <FormField control={form1.control} name="barcode" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Mã vạch</FormLabel>
+                        <FormControl><Input placeholder="8935217400157" className="h-10" {...field} /></FormControl>
+                        <FormDescription>Xâu 13 chữ số.</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={form1.control} name="name" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Tên sản phẩm</FormLabel>
+                        <FormControl><Input placeholder="VD: To Kill the Mockingbird" className="h-10" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </CardContent>
+                </Card>
+
+                {/* Nhóm: Giá & Tình trạng */}
+                <Card className="border-muted">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base">Giá &amp; Tình trạng</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <FormField control={form1.control} name="basePrice" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Giá gốc</FormLabel>
+                        <FormControl><Input step="0.01" className="h-10" {...numberInputProps(field)} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={form1.control} name="currentPrice" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Giá hiện tại</FormLabel>
+                        <FormControl><Input step="0.01" className="h-10" {...numberInputProps(field)} /></FormControl>
+                        <FormDescription>30%–150% so với giá gốc.</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={form1.control} name="condition" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Hiện trạng</FormLabel>
+                        <FormControl>
+                          <Select value={field.value} onValueChange={field.onChange}>
+                            <SelectTrigger className="h-10"><SelectValue placeholder="Chọn hiện trạng" /></SelectTrigger>
+                            <SelectContent>{CONDITIONS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={form1.control} name="color" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Màu sắc</FormLabel>
+                        <FormControl><Input placeholder="VD: Đỏ" className="h-10" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </CardContent>
+                </Card>
+
+                {/* Nhóm: Kích thước */}
+                <Card className="border-muted">
+                  <CardHeader className="pb-3"><CardTitle className="text-base">Kích thước &amp; Khối lượng</CardTitle></CardHeader>
+                  <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <FormField control={form1.control} name="length" render={({ field }) => (
+                      <FormItem><FormLabel>Chiều dài (cm)</FormLabel><FormControl><Input step="0.01" className="h-10" {...numberInputProps(field)} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form1.control} name="width" render={({ field }) => (
+                      <FormItem><FormLabel>Chiều rộng (cm)</FormLabel><FormControl><Input step="0.01" className="h-10" {...numberInputProps(field)} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form1.control} name="height" render={({ field }) => (
+                      <FormItem><FormLabel>Chiều cao (cm)</FormLabel><FormControl><Input step="0.01" className="h-10" {...numberInputProps(field)} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form1.control} name="weight" render={({ field }) => (
+                      <FormItem><FormLabel>Trọng lượng (g)</FormLabel><FormControl><Input step="0.01" className="h-10" {...numberInputProps(field)} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  </CardContent>
+                </Card>
+
+                {/* Nhóm: Phân loại & mô tả */}
+                <Card className="border-muted">
+                  <CardHeader className="pb-3"><CardTitle className="text-base">Phân loại &amp; Mô tả</CardTitle></CardHeader>
+                  <CardContent className="space-y-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <FormField control={form1.control} name="type" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Loại sản phẩm</FormLabel>
+                          <FormControl>
+                            <Select value={field.value} onValueChange={(v) => { field.onChange(v); }}>
+                              <SelectTrigger className="h-10"><SelectValue placeholder="Chọn loại sản phẩm" /></SelectTrigger>
+                              <SelectContent>{PRODUCT_TYPES.map(tp => <SelectItem key={tp} value={tp}>{tp}</SelectItem>)}</SelectContent>
+                            </Select>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
+                      <FormField control={form1.control} name="shortDescription" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Mô tả ngắn</FormLabel>
+                          <FormControl><Input className="h-10" placeholder="Tối đa 200 ký tự…" {...field} /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
+                    </div>
+                    <FormField control={form1.control} name="description" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Mô tả</FormLabel>
+                        <FormControl><Textarea rows={4} {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </CardContent>
+                </Card>
               </form>
             </Form>
-          </SheetDescription>
-        </SheetHeader>
-      </ScrollArea>
+          ) : (
+            /* STEP 2 */
+            <Form {...form2}>
+              <form className="space-y-6" onSubmit={form2.handleSubmit(submitAll)}>
+                <Card className="border-muted">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base">Thuộc tính riêng – {selectedType}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    {/* SÁCH */}
+                    {selectedType === "Sách" && (
+                      <>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                          <FormField control={form2.control} name="authors" render={({ field }) => (
+                            <FormItem className="md:col-span-2">
+                              <FormLabel>Tác giả</FormLabel>
+                              <FormControl><TagInput value={field.value || []} onChange={field.onChange} placeholder="Nhập tên và Enter" /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="coverType" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Loại bìa</FormLabel>
+                              <FormControl>
+                                <Select value={field.value} onValueChange={field.onChange}>
+                                  <SelectTrigger className="h-10"><SelectValue placeholder="Chọn loại bìa" /></SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="Bìa cứng">Bìa cứng</SelectItem>
+                                    <SelectItem value="Bìa giấy">Bìa giấy</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="publisher" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Nhà xuất bản</FormLabel>
+                              <FormControl><Input className="h-10" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="publishDate" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Ngày xuất bản</FormLabel>
+                              <FormControl><Input className="h-10" placeholder="dd/mm/yyyy" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="pages" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Số trang</FormLabel>
+                              <FormControl><Input className="h-10" {...numberInputProps(field)} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="language" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Ngôn ngữ</FormLabel>
+                              <FormControl><Input className="h-10" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="genres" render={({ field }) => (
+                            <FormItem className="md:col-span-2">
+                              <FormLabel>Thể loại</FormLabel>
+                              <FormControl><TagInput value={field.value || []} onChange={field.onChange} placeholder="Nhập thể loại và Enter" /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                        </div>
+                      </>
+                    )}
+
+                    {/* BÁO */}
+                    {selectedType === "Báo" && (
+                      <>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                          <FormField control={form2.control} name="editorInChief" render={({ field }) => (
+                            <FormItem className="md:col-span-2">
+                              <FormLabel>Tổng biên tập</FormLabel>
+                              <FormControl><Input className="h-10" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="publisher" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Nhà xuất bản</FormLabel>
+                              <FormControl><Input className="h-10" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="publishDate" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Ngày xuất bản</FormLabel>
+                              <FormControl><Input className="h-10" placeholder="dd/mm/yyyy" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="issueNumber" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Số phát hành</FormLabel>
+                              <FormControl><Input className="h-10" {...numberInputProps(field)} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="frequency" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Tần suất xuất bản</FormLabel>
+                              <FormControl><Input className="h-10" placeholder="VD: Hàng tháng" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="issn" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>ISSN</FormLabel>
+                              <FormControl><Input className="h-10" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="language" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Ngôn ngữ</FormLabel>
+                              <FormControl><Input className="h-10" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="categories" render={({ field }) => (
+                            <FormItem className="md:col-span-2">
+                              <FormLabel>Danh mục</FormLabel>
+                              <FormControl><TagInput value={field.value || []} onChange={field.onChange} placeholder="Nhập danh mục và Enter" /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                        </div>
+                      </>
+                    )}
+
+                    {/* CD */}
+                    {selectedType === "CD" && (
+                      <>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                          <FormField control={form2.control} name="collection" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Bộ sưu tập</FormLabel>
+                              <FormControl><Input className="h-10" placeholder="(Để trống nếu có Album)" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="album" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Album</FormLabel>
+                              <FormControl><Input className="h-10" placeholder="(Để trống nếu có Bộ sưu tập)" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="author" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Nghệ sĩ / Tác giả</FormLabel>
+                              <FormControl><Input className="h-10" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="label" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Hãng thu âm</FormLabel>
+                              <FormControl><Input className="h-10" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="genres" render={({ field }) => (
+                            <FormItem className="md:col-span-2">
+                              <FormLabel>Thể loại</FormLabel>
+                              <FormControl><TagInput value={field.value || []} onChange={field.onChange} placeholder='VD: "Pop", "R&B" – Enter để thêm' /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <FormField control={form2.control} name="publishDate" render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Ngày xuất bản</FormLabel>
+                              <FormControl><Input className="h-10" placeholder="dd/mm/yyyy" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                          <Separator className="my-1 md:col-span-2" />
+                          <FormField control={form2.control} name="tracks" render={({ field }) => (
+                            <FormItem className="md:col-span-2">
+                              <FormLabel>Danh sách track</FormLabel>
+                              <FormControl><TrackEditor value={field.value || []} onChange={field.onChange} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                        </div>
+                      </>
+                    )}
+
+                    {/* DVD */}
+                    {selectedType === "DVD" && (
+                      <>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                          <FormField control={form2.control} name="discType" render={({ field }) => (
+                            <FormItem><FormLabel>Loại đĩa</FormLabel><FormControl><Input className="h-10" placeholder="VD: Blu-ray" {...field} /></FormControl><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form2.control} name="director" render={({ field }) => (
+                            <FormItem><FormLabel>Đạo diễn</FormLabel><FormControl><Input className="h-10" {...field} /></FormControl><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form2.control} name="durationMinutes" render={({ field }) => (
+                            <FormItem><FormLabel>Thời lượng (phút)</FormLabel><FormControl><Input className="h-10" {...numberInputProps(field)} /></FormControl><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form2.control} name="studio" render={({ field }) => (
+                            <FormItem><FormLabel>Hãng phim</FormLabel><FormControl><Input className="h-10" {...field} /></FormControl><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form2.control} name="language" render={({ field }) => (
+                            <FormItem><FormLabel>Ngôn ngữ</FormLabel><FormControl><Input className="h-10" {...field} /></FormControl><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form2.control} name="subtitle" render={({ field }) => (
+                            <FormItem><FormLabel>Phụ đề</FormLabel><FormControl><Input className="h-10" {...field} /></FormControl><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form2.control} name="publishDate" render={({ field }) => (
+                            <FormItem><FormLabel>Ngày xuất bản</FormLabel><FormControl><Input className="h-10" placeholder="dd/mm/yyyy" {...field} /></FormControl><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form2.control} name="genres" render={({ field }) => (
+                            <FormItem className="md:col-span-2">
+                              <FormLabel>Thể loại</FormLabel>
+                              <FormControl><TagInput value={field.value || []} onChange={field.onChange} placeholder="Nhập thể loại và Enter" /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )} />
+                        </div>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              </form>
+            </Form>
+          )}
+        </ScrollArea>
+
+        {/* Footer actions (sticky) */}
+        <div className="sticky bottom-0 z-30 px-6 py-4 border-t bg-background flex items-center justify-between">
+          {step === 1 ? (
+            <>
+              <Button type="button" variant="secondary" className="cursor-pointer" onClick={() => form1.reset()}>
+                Xóa dữ liệu
+              </Button>
+              <div className="flex gap-3">
+                <Button type="button" className="cursor-pointer" onClick={toStep2}>
+                  Tiếp tục
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <Button type="button" variant="secondary" className="cursor-pointer" onClick={() => setStep(1)}>
+                Quay lại
+              </Button>
+              <div className="flex gap-3">
+                <Button type="button" variant="outline" className="cursor-pointer" onClick={() => form2.reset()}>
+                  Xóa dữ liệu
+                </Button>
+                <Button type="button" className="cursor-pointer" onClick={form2.handleSubmit(submitAll)}>
+                  Hoàn tất &amp; Lưu
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
     </SheetContent>
   );
 };

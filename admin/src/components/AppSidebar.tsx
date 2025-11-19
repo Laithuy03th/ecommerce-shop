@@ -10,6 +10,8 @@ import {
   Shirt,
   User,
   ShoppingBasket,
+  Pencil,
+   PackageMinus
 } from "lucide-react";
 import {
   Sidebar,
@@ -40,7 +42,8 @@ import AddOrder from "./AddOrder";
 import AddUser from "./AddUser";
 import AddCategory from "./AddCategory";
 import AddProduct from "./AddProduct";
-
+import UpdateProduct from "./UpdateProduct";
+import AdjustProductStock from "./AdjustProductStock";
 const items = [
   {
     title: "Home",
@@ -78,7 +81,7 @@ const AppSidebar = () => {
             <SidebarMenuButton asChild>
               <Link href="/">
                 <Image src="/logo.svg" alt="logo" width={20} height={20} />
-                <span>Lama Dev</span>
+                <span>MemeShop</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -136,6 +139,39 @@ const AppSidebar = () => {
                   </Sheet>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+
+               <SidebarMenuItem>
+             <SidebarMenuButton asChild>
+                 <Sheet>
+                   <SheetTrigger asChild>
+                     <SidebarMenuButton asChild>
+                       <Link href="#">
+                          <Pencil />
+                          Update Product
+                        </Link>
+                      </SidebarMenuButton>
+                    </SheetTrigger>
+                    <UpdateProduct />
+                  </Sheet>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+               <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Sheet>
+                    <SheetTrigger asChild>
+                      <SidebarMenuButton asChild>
+                        <Link href="#">
+                          <PackageMinus />
+                          Adjust Product Stock
+                        </Link>
+                      </SidebarMenuButton>
+                    </SheetTrigger>
+                    <AdjustProductStock />
+                  </Sheet>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
                   <Sheet>
@@ -227,7 +263,7 @@ const AppSidebar = () => {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton>
-                  <User2 /> John Doe <ChevronUp className="ml-auto" />
+                  <User2 /> Lại Thùy <ChevronUp className="ml-auto" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">

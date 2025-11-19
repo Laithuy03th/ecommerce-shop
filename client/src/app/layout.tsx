@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LaiThiThuyShop - Best Clothes",
-  description: "LaiThiThuyShop is the best place to find the best clothes",
+  title: "LaiThiThuyShop - Best shop",
+  description: "LaiThiThuyShop is the best place to find the best products",
 };
 
 export default function RootLayout({
